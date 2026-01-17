@@ -4,7 +4,9 @@ server:
 spring:
   application:
     name: investment-service
-
+eureka:
+  instance:
+    appname: investment-service  # Will register as INVESTMENT-SERVICE in Eureka
   datasource:
     url: jdbc:mysql://localhost:3309/investment_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     username: investment_user
@@ -15,3 +17,151 @@ spring:
     hibernate:
       ddl-auto: update
     open-in-view: false
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  
+  # Redis Configuration for Rate Limiting
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      database: 0
+      timeout: 60000ms
+      
+  # Cloud Configuration
+  cloud:
+    # Config Server Import
+    config:
+      import:
+        - optional:configserver:http://${CONFIG_SERVER_HOST:localhost}:8888
+    
+    # Gateway Configuration
+    gateway:
+      # Discovery Locator (Optional - can be disabled if using explicit routes)
+      discovery:
+        locator:
+          enabled: false  # Disable auto-discovery routes
+          lower-case-service-id: true
+          
+      # CORS Global Configuration
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origin-patterns:
+              - "http://localhost:3000"
+              - "https://*.payroll.com"
+            allowed-methods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowed-headers:
+              - "*"
+            allow-credentials: true
+            max-age: 3600
+            
+      # Explicit Route Definitions
+      routes:
+        # Investment Service Routes
+        - id: investment-service-route
+          uri: lb://investment-service
+          predicates:
+            - Path=/api/v1/investments/**
+            - Method=GET,POST,PUT,PATCH,DELETE
+          filters:
+            - name: StripPrefix
+              args:
+                parts: 0  # Don't strip any prefix
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenish-rate: 10
+                redis-rate-limiter.burst-capacity: 20
+                redis-rate-limiter.requested-tokens: 1
+                key-resolver: "#{@ipKeyResolver}"
+            - name: CircuitBreaker
+              args:
+                name: investment-service-cb
+                fallback-uri: forward:/fallback/investment-service
+            - name: Retry
+              args:
+                retries: 3
+                statuses: BAD_GATEWAY,GATEWAY_TIMEOUT
+                methods: GET
+            - name: AddRequestHeader
+              args:
+                name: X-Gateway-Request-Id
+                value: "#{T(java.util.UUID).randomUUID().toString()}"
+            - name: RemoveResponseHeader
+              args:
+                name: X-Internal-Service-Name
+                
+        # Health Check Route
+        - id: investment-service-health
+          uri: lb://investment-service
+          predicates:
+            - Path=/api/v1/investments/actuator/health
+          filters:
+            - StripPrefix=0
+
+# Resilience4j Configuration
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30000
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+    instances:
+      investment-service-cb:
+        base-config: default
+        
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 5s
+    instances:
+      investment-service-cb:
+        base-config: default
+
+# Eureka Client Configuration
+eureka:
+  client:
+    service-url:
+      defaultZone: http://${EUREKA_SERVER_HOST:localhost}:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    hostname: ${HOSTNAME:localhost}
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 30
+    lease-expiration-duration-in-seconds: 90
+
+# Logging Configuration
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    com.payroll.gateway: DEBUG
+    reactor.netty.http.client: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+
+# Actuator Configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,gateway
+  endpoint:
+    health:
+      show-details: always
+    gateway:
+      enabled: true
