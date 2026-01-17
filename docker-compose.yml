@@ -1,0 +1,67 @@
+version: "3.9"
+
+services:
+  mysql-investor:
+    image: mysql:8.0
+    container_name: mysql-investor
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: investor_db
+      MYSQL_USER: investor_user
+      MYSQL_PASSWORD: investor_pass
+      TZ: UTC
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_investor_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mysql-portfolio:
+    image: mysql:8.0
+    container_name: mysql-portfolio
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: portfolio_db
+      MYSQL_USER: portfolio_user
+      MYSQL_PASSWORD: portfolio_pass
+      TZ: UTC
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql_portfolio_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mysql-investment:
+    image: mysql:8.0
+    container_name: mysql-investment
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: investment_db
+      MYSQL_USER: investment_user
+      MYSQL_PASSWORD: investment_pass
+      TZ: UTC
+    ports:
+      - "3309:3306"
+    volumes:
+      - mysql_investment_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mysql_investor_data:
+  mysql_portfolio_data:
+  mysql_investment_data:

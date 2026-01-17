@@ -1,0 +1,17 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: investment-service
+
+  datasource:
+    url: jdbc:mysql://localhost:3309/investment_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: investment_user
+    password: investment_pass
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false

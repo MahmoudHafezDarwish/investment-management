@@ -1,0 +1,17 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: investor-service
+
+  datasource:
+    url: jdbc:mysql://localhost:3307/investor_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: investor_user
+    password: investor_pass
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
